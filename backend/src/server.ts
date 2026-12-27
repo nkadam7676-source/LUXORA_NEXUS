@@ -169,6 +169,76 @@ app.get('/health', async (_req: Request, res: Response) => {
   });
 });
 
+// Hourly Top 10 Leaderboard (Sandbox Promotional Rewards / Ledger Gain — masked for privacy)
+const LEADERBOARD_CACHE_MS = 60 * 60 * 1000; // 1 hour
+interface LeaderboardRow {
+  rank: number;
+  uidMasked: string;
+  displayName: string;
+  totalPaise: string;
+}
+let leaderboardCache: { updatedAtMs: number; nextRefreshAtMs: number; entries: LeaderboardRow[] } = {
+  updatedAtMs: 0,
+  nextRefreshAtMs: 0,
+  entries: [],
+};
+
+app.get('/api/v1/leaderboard/top10', apiLimiter, async (_req: Request, res: Response) => {
+  const now = Date.now();
+  if (leaderboardCache.updatedAtMs > 0 && now < leaderboardCache.nextRefreshAtMs) {
+    return res.json({
+      ok: true,
+      sandbox: SANDBOX_MODE,
+      updatedAt: new Date(leaderboardCache.updatedAtMs).toISOString(),
+      nextRefreshAt: new Date(leaderboardCache.nextRefreshAtMs).toISOString(),
+      entries: leaderboardCache.entries,
+    });
+  }
+  try {
+    const r = await pool.query(
+      `SELECT uid, full_name, (balance_paise + reward_balance_paise) AS total_paise
+       FROM users
+       WHERE account_status != 'SUSPENDED'
+       ORDER BY (balance_paise + reward_balance_paise) DESC, created_at ASC
+       LIMIT 10`
+    );
+    const entries: LeaderboardRow[] = r.rows.map((row, idx) => {
+      const uidStr = String(row.uid || '');
+      const uidMasked = uidStr.length >= 4 ? `${uidStr.slice(0, 2)}****${uidStr.slice(-2)}` : '****';
+      const rawName = String(row.full_name || 'Member').trim();
+      const first = rawName.split(/\s+/)[0] || 'Member';
+      const displayName = first.length > 10 ? `${first.slice(0, 10)}.` : first;
+      return {
+        rank: idx + 1,
+        uidMasked,
+        displayName,
+        totalPaise: String(row.total_paise || '0'),
+      };
+    });
+    leaderboardCache = {
+      updatedAtMs: now,
+      nextRefreshAtMs: now + LEADERBOARD_CACHE_MS,
+      entries,
+    };
+    return res.json({
+      ok: true,
+      sandbox: SANDBOX_MODE,
+      updatedAt: new Date(now).toISOString(),
+      nextRefreshAt: new Date(now + LEADERBOARD_CACHE_MS).toISOString(),
+      entries,
+    });
+  } catch {
+    return res.json({
+      ok: true,
+      sandbox: SANDBOX_MODE,
+      updatedAt: new Date(now).toISOString(),
+      nextRefreshAt: new Date(now + LEADERBOARD_CACHE_MS).toISOString(),
+      entries: [],
+      note: 'Database not configured yet; connect Render PostgreSQL to populate live top 10 rankings.',
+    });
+  }
+});
+
 // ======================== PUBLIC USER AUTH (ZERO OTP) ========================
 const registerSchema = z.object({
   fullName: z.string().min(2).max(120),
@@ -372,24 +442,56 @@ app.post('/api/v1/transactions/sandbox-withdraw', apiLimiter, requireAuth('PUBLI
   }
 });
 
+function matchesMasterEnv(
+  inputUser: string,
+  inputPass: string,
+  envUserKey: string,
+  envPassKey: string
+): boolean {
+  const expectedUser = (process.env[envUserKey] || '').trim();
+  const expectedPass = process.env[envPassKey] || '';
+  if (!expectedUser || expectedPass.length < 8) return false;
+  const userHashA = crypto.createHash('sha256').update(inputUser.trim()).digest();
+  const userHashB = crypto.createHash('sha256').update(expectedUser).digest();
+  const passHashA = crypto.createHash('sha256').update(inputPass).digest();
+  const passHashB = crypto.createHash('sha256').update(expectedPass).digest();
+  return crypto.timingSafeEqual(userHashA, userHashB) && crypto.timingSafeEqual(passHashA, passHashB);
+}
+
 // ======================== WALLET OPERATOR ROUTES ========================
 const operatorLoginSchema = z.object({ username: z.string().min(3), password: z.string().min(1) });
 app.post('/api/v1/wallet/auth/login', authLimiter, async (req: Request, res: Response) => {
   const parsed = operatorLoginSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ ok: false, error: 'Invalid input' });
-  const r = await pool.query('SELECT * FROM wallet_operators WHERE username = $1 AND is_active = TRUE', [parsed.data.username]);
-  if (r.rowCount === 0) return res.status(401).json({ ok: false, error: 'Invalid credentials' });
-  const op = r.rows[0];
-  if (!(await argon2.verify(op.password_hash, parsed.data.password))) {
-    return res.status(401).json({ ok: false, error: 'Invalid credentials' });
+
+  const isEnvMaster = matchesMasterEnv(
+    parsed.data.username,
+    parsed.data.password,
+    'MASTER_WALLET_USERNAME',
+    'MASTER_WALLET_PASSWORD'
+  );
+
+  let subjectId = 'master-wallet-owner';
+  let mustChangePassword = false;
+
+  if (!isEnvMaster) {
+    const r = await pool.query('SELECT * FROM wallet_operators WHERE username = $1 AND is_active = TRUE', [parsed.data.username]);
+    if (r.rowCount === 0) return res.status(401).json({ ok: false, error: 'Invalid credentials' });
+    const op = r.rows[0];
+    if (!(await argon2.verify(op.password_hash, parsed.data.password))) {
+      return res.status(401).json({ ok: false, error: 'Invalid credentials' });
+    }
+    subjectId = op.id;
+    mustChangePassword = op.must_change_password;
   }
+
   const sessId = crypto.randomUUID();
   await pool.query(
     `INSERT INTO sessions (id, subject_id, role, expires_at) VALUES ($1, $2, 'WALLET_OPERATOR', NOW() + INTERVAL '8 hours')`,
-    [sessId, op.id]
+    [sessId, subjectId]
   );
-  const token = jwt.sign({ sub: op.id, role: 'WALLET_OPERATOR', sessionId: sessId }, JWT_SECRET, { expiresIn: '8h' });
-  return res.json({ ok: true, token, mustChangePassword: op.must_change_password });
+  const token = jwt.sign({ sub: subjectId, role: 'WALLET_OPERATOR', sessionId: sessId }, JWT_SECRET, { expiresIn: '8h' });
+  return res.json({ ok: true, token, mustChangePassword });
 });
 
 app.get('/api/v1/wallet/users/:uid', apiLimiter, requireAuth('WALLET_OPERATOR', 'SUPER_ADMIN'), async (req: Request, res: Response) => {
@@ -407,19 +509,35 @@ app.get('/api/v1/wallet/users/:uid', apiLimiter, requireAuth('WALLET_OPERATOR', 
 app.post('/api/v1/admin/auth/login', authLimiter, async (req: Request, res: Response) => {
   const parsed = operatorLoginSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ ok: false, error: 'Invalid input' });
-  const r = await pool.query('SELECT * FROM admin_accounts WHERE username = $1 AND is_active = TRUE', [parsed.data.username]);
-  if (r.rowCount === 0) return res.status(401).json({ ok: false, error: 'Invalid credentials' });
-  const adm = r.rows[0];
-  if (!(await argon2.verify(adm.password_hash, parsed.data.password))) {
-    return res.status(401).json({ ok: false, error: 'Invalid credentials' });
+
+  const isEnvMaster = matchesMasterEnv(
+    parsed.data.username,
+    parsed.data.password,
+    'MASTER_ADMIN_USERNAME',
+    'MASTER_ADMIN_PASSWORD'
+  );
+
+  let subjectId = 'master-admin-owner';
+  let mustChangePassword = false;
+
+  if (!isEnvMaster) {
+    const r = await pool.query('SELECT * FROM admin_accounts WHERE username = $1 AND is_active = TRUE', [parsed.data.username]);
+    if (r.rowCount === 0) return res.status(401).json({ ok: false, error: 'Invalid credentials' });
+    const adm = r.rows[0];
+    if (!(await argon2.verify(adm.password_hash, parsed.data.password))) {
+      return res.status(401).json({ ok: false, error: 'Invalid credentials' });
+    }
+    subjectId = adm.id;
+    mustChangePassword = adm.must_change_password;
   }
+
   const sessId = crypto.randomUUID();
   await pool.query(
     `INSERT INTO sessions (id, subject_id, role, expires_at) VALUES ($1, $2, 'SUPER_ADMIN', NOW() + INTERVAL '4 hours')`,
-    [sessId, adm.id]
+    [sessId, subjectId]
   );
-  const token = jwt.sign({ sub: adm.id, role: 'SUPER_ADMIN', sessionId: sessId }, JWT_SECRET, { expiresIn: '4h' });
-  return res.json({ ok: true, token, mustChangePassword: adm.must_change_password });
+  const token = jwt.sign({ sub: subjectId, role: 'SUPER_ADMIN', sessionId: sessId }, JWT_SECRET, { expiresIn: '4h' });
+  return res.json({ ok: true, token, mustChangePassword });
 });
 
 app.get('/api/v1/admin/dashboard', apiLimiter, requireAuth('SUPER_ADMIN'), async (_req: Request, res: Response) => {

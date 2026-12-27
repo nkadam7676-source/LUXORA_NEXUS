@@ -48,7 +48,7 @@
     <rect width="275" height="146" rx="18" fill="url(#cardBg)" stroke="url(#lineGrad)" stroke-width="2.2"/>
     <text x="137" y="38" text-anchor="middle" font-family="Poppins, Arial, sans-serif" font-size="16" font-weight="700" fill="#F8FAFC">Render REST API</text>
     <text x="137" y="64" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="12" fill="#00E5FF">Node.js • Express • TypeScript</text>
-    <text x="137" y="88" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="12" fill="#94A3B8">Argon2id • RBAC • JWT • /health</text>
+    <text x="137" y="88" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="12" fill="#94A3B8">Argon2id • RBAC • Top 10 (1 hr)</text>
     <text x="137" y="114" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" fill="#10B981">luxora-nexus-2.onrender.com</text>
   </g>
 

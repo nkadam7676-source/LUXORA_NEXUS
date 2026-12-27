@@ -18,6 +18,7 @@ import com.example.data.repository.AuthResult
 import com.example.data.repository.HealthCheckResult
 import com.example.data.repository.LedgerResult
 import com.example.data.repository.LuxoraRepository
+import com.example.data.repository.TopTenRow
 import com.example.ui.localization.AppLanguage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -60,7 +61,11 @@ data class LuxoraUiState(
     val isCheckingHealth: Boolean = false,
     val authError: AuthErrorReason? = null,
     val bannerMessage: String? = null,
-    val showGoogleOAuthDialog: Boolean = false
+    val showGoogleOAuthDialog: Boolean = false,
+    val leaderboard: List<TopTenRow> = emptyList(),
+    val leaderboardSource: String = "LOCAL SANDBOX",
+    val leaderboardUpdatedAtMs: Long = 0L,
+    val isRefreshingLeaderboard: Boolean = false
 ) {
     val unreadNotificationCount: Int get() = notifications.count { !it.isRead }
     val isAuthenticated: Boolean get() = user != null
@@ -96,8 +101,20 @@ class LuxoraViewModel(application: Application) : AndroidViewModel(application) 
         _transient,
         sessionFlow,
         userDataFlow,
-        repository.observeAuditLogs()
-    ) { transient, session, bundle, audits ->
+        repository.observeAuditLogs(),
+        repository.observeLocalTopTen()
+    ) { transient, session, bundle, audits, localTop ->
+        val fallbackRows = localTop.mapIndexed { idx, u ->
+            val masked = if (u.uid.length >= 4) "${u.uid.take(2)}****${u.uid.takeLast(2)}" else "****"
+            val first = u.fullName.trim().split(" ").firstOrNull().orEmpty().ifBlank { "Member" }
+            TopTenRow(
+                rank = idx + 1,
+                displayName = if (first.length > 10) "${first.take(10)}." else first,
+                uidMasked = masked,
+                totalPaise = u.balancePaise + u.rewardBalancePaise
+            )
+        }
+        val activeLeaderboard = if (transient.leaderboard.isNotEmpty()) transient.leaderboard else fallbackRows
         transient.copy(
             isInitialized = true,
             language = AppLanguage.fromCode(session.languageCode),
@@ -107,7 +124,8 @@ class LuxoraViewModel(application: Application) : AndroidViewModel(application) 
             referrals = bundle.referrals,
             notifications = bundle.notifications,
             supportTickets = bundle.tickets,
-            auditLogs = audits
+            auditLogs = audits,
+            leaderboard = activeLeaderboard
         )
     }.stateIn(
         scope = viewModelScope,
@@ -127,6 +145,29 @@ class LuxoraViewModel(application: Application) : AndroidViewModel(application) 
                     val rec = repository.reconcileLedger(uid)
                     _transient.update { it.copy(reconciliation = rec) }
                 }
+            }
+        }
+        // Automatic 1-hour live leaderboard refresh loop
+        viewModelScope.launch {
+            while (true) {
+                refreshLeaderboard()
+                delay(60L * 60L * 1000L) // 1 hour
+            }
+        }
+    }
+
+    fun refreshLeaderboard() {
+        val url = uiState.value.backendBaseUrl
+        viewModelScope.launch {
+            _transient.update { it.copy(isRefreshingLeaderboard = true) }
+            val result = repository.fetchTopTenLeaderboard(url)
+            _transient.update {
+                it.copy(
+                    isRefreshingLeaderboard = false,
+                    leaderboard = result.entries,
+                    leaderboardSource = result.sourceLabel,
+                    leaderboardUpdatedAtMs = result.updatedAtMs
+                )
             }
         }
     }

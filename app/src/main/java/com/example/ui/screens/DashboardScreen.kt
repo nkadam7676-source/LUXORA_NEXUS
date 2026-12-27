@@ -39,6 +39,8 @@ import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.material.icons.rounded.MarkEmailRead
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -68,6 +70,7 @@ import com.example.R
 import com.example.data.local.TransactionEntity
 import com.example.data.local.TransactionType
 import com.example.data.local.UserEntity
+import com.example.data.repository.TopTenRow
 import com.example.data.security.SecurityUtils
 import com.example.ui.components.GlassCard
 import com.example.ui.components.LuxoraAreaChart
@@ -91,9 +94,14 @@ import com.example.ui.theme.StatusWarningBg
 fun DashboardScreen(
     user: UserEntity,
     transactions: List<TransactionEntity>,
+    leaderboard: List<TopTenRow>,
+    leaderboardSource: String,
+    leaderboardUpdatedAtMs: Long,
+    isRefreshingLeaderboard: Boolean,
     unreadNotifications: Int,
     strings: LuxoraStrings,
     onOpenNotifications: () -> Unit,
+    onRefreshLeaderboard: () -> Unit,
     onVerifyEmailSandbox: () -> Unit,
     onQuickDeposit: () -> Unit,
     onQuickWithdraw: () -> Unit,
@@ -426,6 +434,17 @@ fun DashboardScreen(
                 }
             }
 
+            // Live Hourly Top 10 Leaderboard (Sandbox)
+            item {
+                TopTenLeaderboardCard(
+                    entries = leaderboard,
+                    sourceLabel = leaderboardSource,
+                    updatedAtMs = leaderboardUpdatedAtMs,
+                    isRefreshing = isRefreshingLeaderboard,
+                    onRefresh = onRefreshLeaderboard
+                )
+            }
+
             // Recent Transactions Header
             item {
                 Row(
@@ -605,3 +624,123 @@ fun copyToClipboard(context: Context, label: String, text: String, toastMessage:
     cm.setPrimaryClip(ClipData.newPlainText(label, text))
     Toast.makeText(context, toastMessage, Toast.LENGTH_SHORT).show()
 }
+
+@Composable
+private fun TopTenLeaderboardCard(
+    entries: List<TopTenRow>,
+    sourceLabel: String,
+    updatedAtMs: Long,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit
+) {
+    GlassCard(highlightBorder = true, modifier = Modifier.fillMaxWidth().testTag("top10_leaderboard_card")) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(StatusWarning.copy(alpha = 0.18f))
+                        .border(1.dp, StatusWarning.copy(alpha = 0.55f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = StatusWarning, modifier = Modifier.size(20.dp))
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text("Top 10 Leaderboard", style = MaterialTheme.typography.titleMedium, color = LuxoraWhite)
+                    Text(
+                        text = "Auto-updates every 1 hr • $sourceLabel",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LuxoraCyan
+                    )
+                }
+            }
+            IconButton(onClick = onRefresh, enabled = !isRefreshing, modifier = Modifier.testTag("leaderboard_refresh_btn")) {
+                Icon(Icons.Rounded.Refresh, contentDescription = "Refresh leaderboard", tint = LuxoraCyan)
+            }
+        }
+        if (updatedAtMs > 0L) {
+            Text(
+                text = "Last updated: ${SecurityUtils.formatTimestamp(updatedAtMs)} (Test INR)",
+                style = MaterialTheme.typography.labelSmall,
+                color = LuxoraTextSecondary,
+                modifier = Modifier.padding(top = 2.dp, bottom = 8.dp)
+            )
+        } else {
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        if (entries.isEmpty()) {
+            Text(
+                text = "No ranked entries yet. Register or connect Render PostgreSQL to populate live Top 10 totals.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = LuxoraTextSecondary
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                entries.take(10).forEach { row ->
+                    val medalColor = when (row.rank) {
+                        1 -> Color(0xFFFFD54F)
+                        2 -> Color(0xFFCBD5E1)
+                        3 -> Color(0xFFFB923C)
+                        else -> LuxoraCyan
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.White.copy(alpha = 0.05f),
+                        border = BorderStroke(1.dp, if (row.rank <= 3) medalColor.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.08f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(medalColor.copy(alpha = 0.18f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "#${row.rank}",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = medalColor
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = row.displayName,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = LuxoraWhite,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "UID ${row.uidMasked}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = LuxoraTextSecondary
+                                    )
+                                }
+                            }
+                            Text(
+                                text = SecurityUtils.formatInr(row.totalPaise),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp),
+                                color = StatusSuccess
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

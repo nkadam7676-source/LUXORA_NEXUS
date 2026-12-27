@@ -56,9 +56,30 @@ data class ApiMessageResponse(
     val message: String? = null
 )
 
+@JsonClass(generateAdapter = true)
+data class LeaderboardEntryDto(
+    val rank: Int = 0,
+    val uidMasked: String = "",
+    val displayName: String = "",
+    val totalPaise: String = "0"
+)
+
+@JsonClass(generateAdapter = true)
+data class LeaderboardResponse(
+    val ok: Boolean = false,
+    val sandbox: Boolean = true,
+    val updatedAt: String? = null,
+    val nextRefreshAt: String? = null,
+    val entries: List<LeaderboardEntryDto> = emptyList(),
+    val note: String? = null
+)
+
 interface LuxoraApiService {
     @GET("health")
     suspend fun checkHealth(): Response<HealthResponse>
+
+    @GET("api/v1/leaderboard/top10")
+    suspend fun getTopTenLeaderboard(): Response<LeaderboardResponse>
 
     @POST("api/v1/auth/register")
     suspend fun register(@Body body: AuthRegisterRequest): Response<ApiMessageResponse>

@@ -21,6 +21,9 @@ interface LuxoraDao {
     @Query("SELECT * FROM users WHERE referralCode = :code LIMIT 1")
     suspend fun getUserByReferralCode(code: String): UserEntity?
 
+    @Query("SELECT * FROM users WHERE accountStatus != 'SUSPENDED' ORDER BY (balancePaise + rewardBalancePaise) DESC, createdAtMs ASC LIMIT 10")
+    fun observeTopTenUsers(): Flow<List<UserEntity>>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertUser(user: UserEntity)
 

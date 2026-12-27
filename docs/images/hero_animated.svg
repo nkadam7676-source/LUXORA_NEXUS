@@ -67,4 +67,8 @@
     <rect width="195" height="34" rx="17" fill="#2979FF" fill-opacity="0.18" stroke="#00E5FF" stroke-opacity="0.6"/>
     <text x="22" y="22" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#67E8F9">EN • हिंदी • বাংলা</text>
   </g>
+  <g transform="translate(843,200)">
+    <rect width="215" height="34" rx="17" fill="#A855F7" fill-opacity="0.20" stroke="#C084FC" stroke-opacity="0.65"/>
+    <text x="20" y="22" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#E9D5FF">TOP 10 LIVE (1 HR)</text>
+  </g>
 </svg>

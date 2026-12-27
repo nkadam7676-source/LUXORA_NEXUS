@@ -29,9 +29,9 @@
 
 | Application | Package ID | Purpose | Auth Policy |
 |---|---|---|---|
-| **LUXORA NEXUS Public** | `com.luxoranexus.publicapp` | Public rewards, sandbox ledger & referrals | Email + Password / Google OAuth (**Zero OTP**) |
-| **LUXORA NEXUS Wallet** | `com.luxoranexus.wallet` | Read-only operator console & UID lookup | Username + Password only (**No signup/OTP**) |
-| **LUXORA NEXUS Admin** | `com.luxoranexus.admin` | Control center, user status & audit logs | Super Admin Username + Password only |
+| **LUXORA NEXUS Public** | `com.luxoranexus.publicapp` | Rewards, sandbox ledger, referrals & **Top 10 Board** | Email + Password / Google OAuth (**Zero OTP**) |
+| **LUXORA NEXUS Wallet** | `com.luxoranexus.wallet` | Read-only operator console, UID lookup & **Top 10 Board** | Owner-only Username + Password (**No signup/OTP**) |
+| **LUXORA NEXUS Admin** | `com.luxoranexus.admin` | Control center, user status & audit logs | Owner-only Master Username + Password |
 
 ---
 
@@ -76,8 +76,8 @@
 4. A unique **10-digit UID**, referral code, and **₹250.00 sandbox onboarding credit** are recorded automatically via double-entry ledger legs.
 5. Use the **Eye / Eye-Off** icon anytime to show/hide your password without clearing the field.
 
-### 3. Explore Dashboard, Double-Entry Ledger & Rewards
-- **Home:** View animated sandbox INR (`₹`) balance, copy your 10-digit UID, inspect the balance trajectory chart, and confirm email status (sandbox).
+### 3. Explore Dashboard, Top 10 Board, Ledger & Rewards
+- **Home:** View animated sandbox INR (`₹`) balance, copy your 10-digit UID, inspect the balance trajectory chart, confirm email status (sandbox), and track the **Top 10 Leaderboard** (auto-refreshes every **1 hour** from `GET /api/v1/leaderboard/top10`).
 - **Ledger:** Record test **Deposits** or **Withdrawals** with unique **Idempotency Keys**, filter transactions, tap any row for its **Debit / Credit journal legs**, and press **Verify Ledger** to check reconciliation (`Debits = Credits`).
 - **Rewards:** Copy or share your unique referral code/link. Transparent single-tier promotional rules only — no guaranteed returns or deposit doubling.
 - **Settings:** Switch language live (**English / हिंदी / বাংলা**), check **Notifications**, submit **Customer Support** tickets, inspect **Audit Logs**, and tap **Test `/health`** to verify the Render backend (`https://luxora-nexus-2.onrender.com`).

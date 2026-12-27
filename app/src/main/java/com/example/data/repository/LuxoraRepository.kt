@@ -599,4 +599,50 @@ class LuxoraRepository(private val database: LuxoraDatabase) {
             )
         }
     }
+
+    suspend fun fetchTopTenLeaderboard(baseUrl: String): TopTenResult = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        try {
+            val service = LuxoraApiClient.create(baseUrl)
+            val res = service.getTopTenLeaderboard()
+            val body = res.body()
+            if (res.isSuccessful && body?.ok == true && body.entries.isNotEmpty()) {
+                return@withContext TopTenResult(
+                    entries = body.entries.map {
+                        TopTenRow(
+                            rank = it.rank,
+                            displayName = it.displayName,
+                            uidMasked = it.uidMasked,
+                            totalPaise = it.totalPaise.toLongOrNull() ?: 0L
+                        )
+                    },
+                    sourceLabel = if (body.sandbox) "LIVE • SANDBOX" else "LIVE",
+                    updatedAtMs = now
+                )
+            }
+        } catch (_: Exception) {
+            // Fall through to local ledger snapshot below
+        }
+        TopTenResult(
+            entries = emptyList(),
+            sourceLabel = "LOCAL SANDBOX",
+            updatedAtMs = now
+        )
+    }
+
+    fun observeLocalTopTen(): Flow<List<UserEntity>> = dao.observeTopTenUsers()
 }
+
+data class TopTenRow(
+    val rank: Int,
+    val displayName: String,
+    val uidMasked: String,
+    val totalPaise: Long
+)
+
+data class TopTenResult(
+    val entries: List<TopTenRow>,
+    val sourceLabel: String,
+    val updatedAtMs: Long
+)
+
