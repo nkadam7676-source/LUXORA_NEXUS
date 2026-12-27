@@ -33,12 +33,24 @@ const pool = new Pool({
   idleTimeoutMillis: 30000,
 });
 
+function isDatabaseConfigured(): boolean {
+  const isRender = Boolean(process.env.RENDER) || process.env.NODE_ENV === 'production';
+  const isPlaceholder =
+    !dbUrl || dbUrl.includes('localhost') || dbUrl.includes('127.0.0.1') || dbUrl.includes('CHANGE_ME');
+  return Boolean(dbUrl) && !(isRender && isPlaceholder);
+}
+
+function hasValidJwtSecret(): boolean {
+  return Boolean(JWT_SECRET) && JWT_SECRET.length >= 32;
+}
+
 type AppRole = 'PUBLIC_USER' | 'WALLET_OPERATOR' | 'SUPER_ADMIN';
 
 interface AuthPayload {
   sub: string;
   role: AppRole;
   sessionId: string;
+  isEnvMaster?: boolean;
 }
 
 declare global {
@@ -77,6 +89,12 @@ const apiLimiter = rateLimit({
 
 function requireAuth(...allowedRoles: AppRole[]) {
   return async (req: Request, res: Response, next: NextFunction) => {
+    if (!hasValidJwtSecret()) {
+      return res.status(503).json({
+        ok: false,
+        error: 'JWT_ACCESS_SECRET is missing or shorter than 32 chars in Render Environment.',
+      });
+    }
     const header = req.headers.authorization || '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : '';
     if (!token) return res.status(401).json({ ok: false, error: 'Missing bearer token' });
@@ -85,12 +103,25 @@ function requireAuth(...allowedRoles: AppRole[]) {
       if (!allowedRoles.includes(payload.role)) {
         return res.status(403).json({ ok: false, error: 'Forbidden: insufficient role permission' });
       }
-      const sess = await pool.query(
-        'SELECT id, revoked_at, expires_at FROM sessions WHERE id = $1 LIMIT 1',
-        [payload.sessionId]
-      );
-      if (sess.rowCount === 0 || sess.rows[0].revoked_at || new Date(sess.rows[0].expires_at) < new Date()) {
-        return res.status(401).json({ ok: false, error: 'Session expired or revoked' });
+      if (isDatabaseConfigured()) {
+        try {
+          const sess = await pool.query(
+            'SELECT id, revoked_at, expires_at FROM sessions WHERE id = $1 LIMIT 1',
+            [payload.sessionId]
+          );
+          if (sess.rowCount === 0 || sess.rows[0].revoked_at || new Date(sess.rows[0].expires_at) < new Date()) {
+            if (!payload.isEnvMaster) {
+              return res.status(401).json({ ok: false, error: 'Session expired or revoked' });
+            }
+          }
+        } catch (dbErr) {
+          if (!payload.isEnvMaster) {
+            console.error('[requireAuth] db error:', dbErr);
+            return res.status(503).json({ ok: false, error: 'Database temporarily unavailable' });
+          }
+        }
+      } else if (!payload.isEnvMaster) {
+        return res.status(503).json({ ok: false, error: 'Database not configured on Render.' });
       }
       req.auth = payload;
       return next();
@@ -135,16 +166,15 @@ app.get('/', (_req: Request, res: Response) => {
 
 // Health Check Endpoint (Required for Render deployment)
 app.get('/health', async (_req: Request, res: Response) => {
-  const isRender = Boolean(process.env.RENDER) || process.env.NODE_ENV === 'production';
-  const isPlaceholder =
-    !dbUrl || dbUrl.includes('localhost') || dbUrl.includes('127.0.0.1') || dbUrl.includes('CHANGE_ME');
-
-  if (isRender && isPlaceholder) {
+  if (!isDatabaseConfigured()) {
     return res.status(200).json({
       status: 'degraded',
       service: 'luxora-nexus-backend',
       database: 'not_configured',
-      hint: 'Create a Render PostgreSQL database and set DATABASE_URL in Environment variables.',
+      jwtConfigured: hasValidJwtSecret(),
+      masterAdminConfigured: Boolean((process.env.MASTER_ADMIN_USERNAME || '').trim()) && (process.env.MASTER_ADMIN_PASSWORD || '').length >= 8,
+      masterWalletConfigured: Boolean((process.env.MASTER_WALLET_USERNAME || '').trim()) && (process.env.MASTER_WALLET_PASSWORD || '').length >= 8,
+      hint: 'Set JWT_ACCESS_SECRET, MASTER_ADMIN_*, MASTER_WALLET_*, and DATABASE_URL in Render Environment.',
       mode: SANDBOX_MODE && !REAL_MONEY_ENABLED ? 'sandbox' : 'restricted',
       realMoneyEnabled: REAL_MONEY_ENABLED,
       timestamp: new Date().toISOString(),
@@ -163,6 +193,9 @@ app.get('/health', async (_req: Request, res: Response) => {
     status: ok ? 'ok' : 'degraded',
     service: 'luxora-nexus-backend',
     database: dbStatus,
+    jwtConfigured: hasValidJwtSecret(),
+    masterAdminConfigured: Boolean((process.env.MASTER_ADMIN_USERNAME || '').trim()) && (process.env.MASTER_ADMIN_PASSWORD || '').length >= 8,
+    masterWalletConfigured: Boolean((process.env.MASTER_WALLET_USERNAME || '').trim()) && (process.env.MASTER_WALLET_PASSWORD || '').length >= 8,
     mode: SANDBOX_MODE && !REAL_MONEY_ENABLED ? 'sandbox' : 'restricted',
     realMoneyEnabled: REAL_MONEY_ENABLED,
     timestamp: new Date().toISOString(),
@@ -461,120 +494,234 @@ function matchesMasterEnv(
 // ======================== WALLET OPERATOR ROUTES ========================
 const operatorLoginSchema = z.object({ username: z.string().min(3), password: z.string().min(1) });
 app.post('/api/v1/wallet/auth/login', authLimiter, async (req: Request, res: Response) => {
-  const parsed = operatorLoginSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ ok: false, error: 'Invalid input' });
+  try {
+    const parsed = operatorLoginSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'Invalid input' });
 
-  const isEnvMaster = matchesMasterEnv(
-    parsed.data.username,
-    parsed.data.password,
-    'MASTER_WALLET_USERNAME',
-    'MASTER_WALLET_PASSWORD'
-  );
-
-  let subjectId = 'master-wallet-owner';
-  let mustChangePassword = false;
-
-  if (!isEnvMaster) {
-    const r = await pool.query('SELECT * FROM wallet_operators WHERE username = $1 AND is_active = TRUE', [parsed.data.username]);
-    if (r.rowCount === 0) return res.status(401).json({ ok: false, error: 'Invalid credentials' });
-    const op = r.rows[0];
-    if (!(await argon2.verify(op.password_hash, parsed.data.password))) {
-      return res.status(401).json({ ok: false, error: 'Invalid credentials' });
+    if (!hasValidJwtSecret()) {
+      return res.status(503).json({
+        ok: false,
+        error: 'Server JWT_ACCESS_SECRET missing (set a 32+ char secret in Render Environment).',
+      });
     }
-    subjectId = op.id;
-    mustChangePassword = op.must_change_password;
-  }
 
-  const sessId = crypto.randomUUID();
-  await pool.query(
-    `INSERT INTO sessions (id, subject_id, role, expires_at) VALUES ($1, $2, 'WALLET_OPERATOR', NOW() + INTERVAL '8 hours')`,
-    [sessId, subjectId]
-  );
-  const token = jwt.sign({ sub: subjectId, role: 'WALLET_OPERATOR', sessionId: sessId }, JWT_SECRET, { expiresIn: '8h' });
-  return res.json({ ok: true, token, mustChangePassword });
+    const isEnvMaster = matchesMasterEnv(
+      parsed.data.username,
+      parsed.data.password,
+      'MASTER_WALLET_USERNAME',
+      'MASTER_WALLET_PASSWORD'
+    );
+
+    let subjectId = 'master-wallet-owner';
+    let mustChangePassword = false;
+
+    if (!isEnvMaster) {
+      if (!isDatabaseConfigured()) {
+        return res.status(401).json({
+          ok: false,
+          error: 'Invalid credentials (check MASTER_WALLET_USERNAME & MASTER_WALLET_PASSWORD on Render).',
+        });
+      }
+      const r = await pool.query('SELECT * FROM wallet_operators WHERE username = $1 AND is_active = TRUE', [parsed.data.username]);
+      if (r.rowCount === 0) return res.status(401).json({ ok: false, error: 'Invalid credentials' });
+      const op = r.rows[0];
+      if (!(await argon2.verify(op.password_hash, parsed.data.password))) {
+        return res.status(401).json({ ok: false, error: 'Invalid credentials' });
+      }
+      subjectId = op.id;
+      mustChangePassword = op.must_change_password;
+    }
+
+    const sessId = crypto.randomUUID();
+    if (isDatabaseConfigured()) {
+      try {
+        await pool.query(
+          `INSERT INTO sessions (id, subject_id, role, expires_at) VALUES ($1, $2, 'WALLET_OPERATOR', NOW() + INTERVAL '8 hours')`,
+          [sessId, subjectId]
+        );
+      } catch (sessErr) {
+        if (!isEnvMaster) throw sessErr;
+        console.warn('[wallet-login] Could not persist master session to DB, issuing stateless owner token.');
+      }
+    }
+    const token = jwt.sign(
+      { sub: subjectId, role: 'WALLET_OPERATOR', sessionId: sessId, isEnvMaster },
+      JWT_SECRET,
+      { expiresIn: '8h' }
+    );
+    return res.json({ ok: true, token, mustChangePassword });
+  } catch (err) {
+    console.error('[wallet-login]', err);
+    return res.status(503).json({
+      ok: false,
+      error: 'Wallet login unavailable. Check Render DATABASE_URL and MASTER_WALLET_* env vars.',
+    });
+  }
 });
 
 app.get('/api/v1/wallet/users/:uid', apiLimiter, requireAuth('WALLET_OPERATOR', 'SUPER_ADMIN'), async (req: Request, res: Response) => {
-  const r = await pool.query(
-    `SELECT uid, full_name, account_status, balance_paise, reward_balance_paise, referral_code, created_at
-     FROM users WHERE uid = $1`,
-    [req.params.uid]
-  );
-  if (r.rowCount === 0) return res.status(404).json({ ok: false, error: 'User not found' });
-  const txs = await pool.query('SELECT * FROM transactions WHERE user_uid = $1 ORDER BY created_at DESC LIMIT 50', [req.params.uid]);
-  return res.json({ ok: true, user: r.rows[0], transactions: txs.rows });
+  try {
+    if (!isDatabaseConfigured()) {
+      return res.status(503).json({ ok: false, error: 'Connect Render PostgreSQL DATABASE_URL to look up users.' });
+    }
+    const r = await pool.query(
+      `SELECT uid, full_name, account_status, balance_paise, reward_balance_paise, referral_code, created_at
+       FROM users WHERE uid = $1`,
+      [req.params.uid]
+    );
+    if (r.rowCount === 0) return res.status(404).json({ ok: false, error: 'User not found' });
+    const txs = await pool.query('SELECT * FROM transactions WHERE user_uid = $1 ORDER BY created_at DESC LIMIT 50', [req.params.uid]);
+    return res.json({ ok: true, user: r.rows[0], transactions: txs.rows });
+  } catch (err) {
+    console.error('[wallet-lookup]', err);
+    return res.status(503).json({ ok: false, error: 'Database lookup failed. Check DATABASE_URL on Render.' });
+  }
 });
 
 // ======================== SUPER ADMIN ROUTES ========================
 app.post('/api/v1/admin/auth/login', authLimiter, async (req: Request, res: Response) => {
-  const parsed = operatorLoginSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ ok: false, error: 'Invalid input' });
+  try {
+    const parsed = operatorLoginSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ ok: false, error: 'Invalid input' });
 
-  const isEnvMaster = matchesMasterEnv(
-    parsed.data.username,
-    parsed.data.password,
-    'MASTER_ADMIN_USERNAME',
-    'MASTER_ADMIN_PASSWORD'
-  );
-
-  let subjectId = 'master-admin-owner';
-  let mustChangePassword = false;
-
-  if (!isEnvMaster) {
-    const r = await pool.query('SELECT * FROM admin_accounts WHERE username = $1 AND is_active = TRUE', [parsed.data.username]);
-    if (r.rowCount === 0) return res.status(401).json({ ok: false, error: 'Invalid credentials' });
-    const adm = r.rows[0];
-    if (!(await argon2.verify(adm.password_hash, parsed.data.password))) {
-      return res.status(401).json({ ok: false, error: 'Invalid credentials' });
+    if (!hasValidJwtSecret()) {
+      return res.status(503).json({
+        ok: false,
+        error: 'Server JWT_ACCESS_SECRET missing (set a 32+ char secret in Render Environment).',
+      });
     }
-    subjectId = adm.id;
-    mustChangePassword = adm.must_change_password;
-  }
 
-  const sessId = crypto.randomUUID();
-  await pool.query(
-    `INSERT INTO sessions (id, subject_id, role, expires_at) VALUES ($1, $2, 'SUPER_ADMIN', NOW() + INTERVAL '4 hours')`,
-    [sessId, subjectId]
-  );
-  const token = jwt.sign({ sub: subjectId, role: 'SUPER_ADMIN', sessionId: sessId }, JWT_SECRET, { expiresIn: '4h' });
-  return res.json({ ok: true, token, mustChangePassword });
+    const isEnvMaster = matchesMasterEnv(
+      parsed.data.username,
+      parsed.data.password,
+      'MASTER_ADMIN_USERNAME',
+      'MASTER_ADMIN_PASSWORD'
+    );
+
+    let subjectId = 'master-admin-owner';
+    let mustChangePassword = false;
+
+    if (!isEnvMaster) {
+      if (!isDatabaseConfigured()) {
+        return res.status(401).json({
+          ok: false,
+          error: 'Invalid credentials (check MASTER_ADMIN_USERNAME & MASTER_ADMIN_PASSWORD on Render).',
+        });
+      }
+      const r = await pool.query('SELECT * FROM admin_accounts WHERE username = $1 AND is_active = TRUE', [parsed.data.username]);
+      if (r.rowCount === 0) return res.status(401).json({ ok: false, error: 'Invalid credentials' });
+      const adm = r.rows[0];
+      if (!(await argon2.verify(adm.password_hash, parsed.data.password))) {
+        return res.status(401).json({ ok: false, error: 'Invalid credentials' });
+      }
+      subjectId = adm.id;
+      mustChangePassword = adm.must_change_password;
+    }
+
+    const sessId = crypto.randomUUID();
+    if (isDatabaseConfigured()) {
+      try {
+        await pool.query(
+          `INSERT INTO sessions (id, subject_id, role, expires_at) VALUES ($1, $2, 'SUPER_ADMIN', NOW() + INTERVAL '4 hours')`,
+          [sessId, subjectId]
+        );
+      } catch (sessErr) {
+        if (!isEnvMaster) throw sessErr;
+        console.warn('[admin-login] Could not persist master session to DB, issuing stateless owner token.');
+      }
+    }
+    const token = jwt.sign(
+      { sub: subjectId, role: 'SUPER_ADMIN', sessionId: sessId, isEnvMaster },
+      JWT_SECRET,
+      { expiresIn: '4h' }
+    );
+    return res.json({ ok: true, token, mustChangePassword });
+  } catch (err) {
+    console.error('[admin-login]', err);
+    return res.status(503).json({
+      ok: false,
+      error: 'Admin login unavailable. Check Render DATABASE_URL and MASTER_ADMIN_* env vars.',
+    });
+  }
 });
 
 app.get('/api/v1/admin/dashboard', apiLimiter, requireAuth('SUPER_ADMIN'), async (_req: Request, res: Response) => {
-  const [users, txs, audits] = await Promise.all([
-    pool.query(`SELECT COUNT(*) AS total,
-                       COUNT(*) FILTER (WHERE account_status='ACTIVE') AS active,
-                       COUNT(*) FILTER (WHERE account_status='SUSPENDED') AS suspended
-                FROM users`),
-    pool.query(`SELECT COUNT(*) AS total,
-                       COUNT(*) FILTER (WHERE status='PENDING') AS pending,
-                       COUNT(*) FILTER (WHERE status='COMPLETED') AS completed,
-                       COALESCE(SUM(amount_paise) FILTER (WHERE type='DEPOSIT' AND status='COMPLETED'), 0) AS test_deposits_paise
-                FROM transactions`),
-    pool.query(`SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 30`),
-  ]);
-  return res.json({ ok: true, users: users.rows[0], transactions: txs.rows[0], auditLogs: audits.rows });
+  if (!isDatabaseConfigured()) {
+    return res.json({
+      ok: true,
+      databaseConnected: false,
+      users: { total: '0', active: '0', suspended: '0' },
+      transactions: { total: '0', pending: '0', completed: '0', test_deposits_paise: '0' },
+      auditLogs: [],
+    });
+  }
+  try {
+    const [users, txs, audits] = await Promise.all([
+      pool.query(`SELECT COUNT(*) AS total,
+                         COUNT(*) FILTER (WHERE account_status='ACTIVE') AS active,
+                         COUNT(*) FILTER (WHERE account_status='SUSPENDED') AS suspended
+                  FROM users`),
+      pool.query(`SELECT COUNT(*) AS total,
+                         COUNT(*) FILTER (WHERE status='PENDING') AS pending,
+                         COUNT(*) FILTER (WHERE status='COMPLETED') AS completed,
+                         COALESCE(SUM(amount_paise) FILTER (WHERE type='DEPOSIT' AND status='COMPLETED'), 0) AS test_deposits_paise
+                  FROM transactions`),
+      pool.query(`SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 30`),
+    ]);
+    return res.json({ ok: true, databaseConnected: true, users: users.rows[0], transactions: txs.rows[0], auditLogs: audits.rows });
+  } catch (err) {
+    console.error('[admin-dashboard]', err);
+    return res.json({
+      ok: true,
+      databaseConnected: false,
+      users: { total: '0', active: '0', suspended: '0' },
+      transactions: { total: '0', pending: '0', completed: '0', test_deposits_paise: '0' },
+      auditLogs: [],
+    });
+  }
 });
 
 app.patch('/api/v1/admin/users/:uid/status', apiLimiter, requireAuth('SUPER_ADMIN'), async (req: Request, res: Response) => {
   const status = String(req.body.status || '');
   if (!['ACTIVE', 'SUSPENDED'].includes(status)) return res.status(400).json({ ok: false, error: 'Invalid status' });
-  const client = await pool.connect();
+  if (!isDatabaseConfigured()) {
+    return res.status(503).json({ ok: false, error: 'Connect Render PostgreSQL DATABASE_URL first.' });
+  }
   try {
-    await client.query('BEGIN');
-    await client.query('UPDATE users SET account_status = $1 WHERE uid = $2', [status, req.params.uid]);
-    await writeAudit(client, req.auth!.sub, 'SUPER_ADMIN', `USER_${status}`, `users:${req.params.uid}`, {});
-    await client.query('COMMIT');
-    return res.json({ ok: true, uid: req.params.uid, status });
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('UPDATE users SET account_status = $1 WHERE uid = $2', [status, req.params.uid]);
+      await writeAudit(client, req.auth!.sub, 'SUPER_ADMIN', `USER_${status}`, `users:${req.params.uid}`, {});
+      await client.query('COMMIT');
+      return res.json({ ok: true, uid: req.params.uid, status });
+    } catch (err) {
+      await client.query('ROLLBACK');
+      console.error('[admin-status]', err);
+      return res.status(500).json({ ok: false, error: 'Update failed' });
+    } finally {
+      client.release();
+    }
   } catch (err) {
-    await client.query('ROLLBACK');
-    console.error('[admin-status]', err);
-    return res.status(500).json({ ok: false, error: 'Update failed' });
-  } finally {
-    client.release();
+    console.error('[admin-status-conn]', err);
+    return res.status(503).json({ ok: false, error: 'Database unavailable' });
   }
 });
 
+// Global error guard prevents unhandled Express errors from turning into Render 502 crashes
+app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+  console.error('[EXPRESS ERROR]', err);
+  if (res.headersSent) return;
+  res.status(500).json({ ok: false, error: 'Internal server error' });
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[UNHANDLED REJECTION]', reason);
+});
+
 app.listen(PORT, HOST, () => {
-  console.log(`[LUXORA NEXUS] Backend listening on http://${HOST}:${PORT} (sandbox=${SANDBOX_MODE}, realMoney=${REAL_MONEY_ENABLED})`);
+  console.log(
+    `[LUXORA NEXUS] Backend listening on http://${HOST}:${PORT} ` +
+      `(sandbox=${SANDBOX_MODE}, realMoney=${REAL_MONEY_ENABLED}, dbConfigured=${isDatabaseConfigured()}, jwtConfigured=${hasValidJwtSecret()})`
+  );
 });

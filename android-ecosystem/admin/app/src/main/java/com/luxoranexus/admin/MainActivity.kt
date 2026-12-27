@@ -34,7 +34,6 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
@@ -75,7 +74,6 @@ import androidx.compose.ui.unit.sp
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -116,15 +114,10 @@ data class StatusReq(val status: String)
 data class StatusRes(val ok: Boolean = false, val uid: String? = null, val status: String? = null, val error: String? = null)
 data class UserDto(val uid: String = "", val full_name: String = "", val account_status: String = "", val balance_paise: String = "0")
 data class LookupRes(val ok: Boolean = false, val user: UserDto? = null, val error: String? = null)
-data class LeaderboardRowDto(val rank: Int = 0, val uidMasked: String = "", val displayName: String = "", val totalPaise: String = "0")
-data class LeaderboardRes(val ok: Boolean = false, val sandbox: Boolean = true, val entries: List<LeaderboardRowDto> = emptyList(), val note: String? = null)
 
 interface AdminApi {
     @GET("health")
     suspend fun health(): Response<HealthRes>
-
-    @GET("api/v1/leaderboard/top10")
-    suspend fun topTenLeaderboard(): Response<LeaderboardRes>
 
     @POST("api/v1/admin/auth/login")
     suspend fun login(@Body req: AdminLoginReq): Response<AdminLoginRes>
@@ -346,26 +339,6 @@ private fun AdminControlCenter(baseUrl: String, token: String, adminName: String
     var foundUser by remember { mutableStateOf<UserDto?>(null) }
     var infoMsg by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
-    var topTen by remember { mutableStateOf<List<LeaderboardRowDto>>(emptyList()) }
-    var boardNote by remember { mutableStateOf("Auto-updates every 1 hr • Sandbox") }
-    var boardLoading by remember { mutableStateOf(false) }
-
-    fun loadTopTen() {
-        scope.launch {
-            boardLoading = true
-            val r = withContext(Dispatchers.IO) { runCatching { createApi(baseUrl).topTenLeaderboard() } }
-            boardLoading = false
-            r.onSuccess { res ->
-                val b = res.body()
-                if (res.isSuccessful && b?.ok == true) {
-                    topTen = b.entries
-                    boardNote = b.note ?: "Live • Auto-updates every 1 hr (${if (b.sandbox) "Sandbox" else "Live"})"
-                }
-            }.onFailure {
-                boardNote = "Could not load leaderboard (check /health)"
-            }
-        }
-    }
 
     fun refreshDashboard() {
         scope.launch {
@@ -380,12 +353,6 @@ private fun AdminControlCenter(baseUrl: String, token: String, adminName: String
     }
 
     LaunchedEffect(Unit) { refreshDashboard() }
-    LaunchedEffect(baseUrl) {
-        while (true) {
-            loadTopTen()
-            delay(60L * 60L * 1000L) // 1 hour auto-update
-        }
-    }
 
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -414,41 +381,6 @@ private fun AdminControlCenter(baseUrl: String, token: String, adminName: String
                 AdminMetric("Pending TXN", tStats?.pending ?: "-", WarnAmber, Modifier.weight(1f))
                 AdminMetric("Completed TXN", tStats?.completed ?: "-", OkGreen, Modifier.weight(1f))
                 AdminMetric("Test Deposits", formatInr(tStats?.test_deposits_paise ?: "0"), Purple, Modifier.weight(1f))
-            }
-        }
-        item {
-            Surface(shape = RoundedCornerShape(18.dp), color = DeepViolet.copy(alpha = 0.85f), border = BorderStroke(1.dp, WarnAmber.copy(alpha = 0.45f)), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.EmojiEvents, null, tint = WarnAmber, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Column {
-                                Text("Top 10 Leaderboard", fontWeight = FontWeight.Bold, color = White, fontSize = 15.sp)
-                                Text(boardNote, color = Cyan, fontSize = 11.sp)
-                            }
-                        }
-                        IconButton(onClick = { loadTopTen() }, enabled = !boardLoading) {
-                            Icon(Icons.Rounded.Refresh, "Refresh leaderboard", tint = Cyan)
-                        }
-                    }
-                    if (topTen.isEmpty()) {
-                        Text("No ranked accounts yet. Connect Render PostgreSQL to display live Top 10 totals.", color = Muted, fontSize = 12.sp)
-                    } else {
-                        topTen.take(10).forEach { row ->
-                            val rankColor = when (row.rank) {
-                                1 -> WarnAmber
-                                2 -> Color(0xFFE2E8F0)
-                                3 -> Color(0xFFFB923C)
-                                else -> Purple
-                            }
-                            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("#${row.rank}  ${row.displayName} (${row.uidMasked})", color = if (row.rank <= 3) rankColor else White, fontWeight = if (row.rank <= 3) FontWeight.SemiBold else FontWeight.Normal, fontSize = 13.sp)
-                                Text(formatInr(row.totalPaise), color = OkGreen, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            }
-                        }
-                    }
-                }
             }
         }
         item {

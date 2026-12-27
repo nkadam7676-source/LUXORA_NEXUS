@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/nkadam7070-source/LUXORA_NEXUS/raw/main/apks/LUXORA_NEXUS_PUBLIC.apk">
+  <a href="apks/LUXORA_NEXUS_PUBLIC.apk">
     <img src="https://img.shields.io/badge/Download-PUBLIC%20APK%20(27%20MB)-00E5FF?style=for-the-badge&logo=android&logoColor=050816" alt="Download Public APK" />
   </a>
   <a href="https://luxora-nexus-2.onrender.com/health">
@@ -31,19 +31,7 @@
 |---|---|---|---|
 | **LUXORA NEXUS Public** | `com.luxoranexus.publicapp` | Rewards, sandbox ledger, referrals & **Top 10 Board** | Email + Password / Google OAuth (**Zero OTP**) |
 | **LUXORA NEXUS Wallet** | `com.luxoranexus.wallet` | Read-only operator console, UID lookup & **Top 10 Board** | Owner-only Username + Password (**No signup/OTP**) |
-| **LUXORA NEXUS Admin** | `com.luxoranexus.admin` | Control center, user status, audit logs & **Top 10 Board** | Owner-only Master Username + Password |
-
----
-
-## Top 10 Live Leaderboard (1-Hour Auto-Update)
-
-<p align="center">
-  <img src="docs/images/leaderboard_animated.svg" alt="Top 10 Live Leaderboard Animated Preview" width="100%" />
-</p>
-
-<p align="center">
-  <img src="docs/images/hourly_refresh_animated.svg" alt="1-Hour Auto-Refresh Sync Cycle" width="100%" />
-</p>
+| **LUXORA NEXUS Admin** | `com.luxoranexus.admin` | Control center, user status & audit logs | Owner-only Master Username + Password |
 
 ---
 
@@ -77,7 +65,7 @@
 ## How to Install & Use (App Kaise Use Karein)
 
 ### 1. Download & Install the Public App
-1. Tap **[Download `LUXORA_NEXUS_PUBLIC.apk` (Direct)](https://github.com/nkadam7070-source/LUXORA_NEXUS/raw/main/apks/LUXORA_NEXUS_PUBLIC.apk)** (if browsing manually, open `apks/LUXORA_NEXUS_PUBLIC.apk` and tap **Download raw file**).
+1. Open **[`apks/LUXORA_NEXUS_PUBLIC.apk`](apks/LUXORA_NEXUS_PUBLIC.apk)** and tap **Download** (or Raw download).
 2. On your Android phone, allow **Install from Unknown Sources** when prompted and install **Luxora Nexus**.
 3. Open the app — you will see the animated Water Glass splash screen.
 
@@ -107,9 +95,7 @@ The shared Node.js + Express + TypeScript backend lives inside **`backend/`** wi
   - `JWT_ACCESS_SECRET` — 64-byte random secret string
   - `SANDBOX_MODE=true`
   - `REAL_MONEY_ENABLED=false`
-  - `MASTER_ADMIN_USERNAME` / `MASTER_ADMIN_PASSWORD` — optional owner-only Admin login (set privately on Render, never commit)
-  - `MASTER_WALLET_USERNAME` / `MASTER_WALLET_PASSWORD` — optional owner-only Wallet login (set privately on Render, never commit)
-- **First-Time Operator / Admin Provisioning (optional, run once in Render Shell if enabled):**
+- **First-Time Operator / Admin Provisioning (run once in Render Shell):**
   - `npm run bootstrap-admin` (reads `BOOTSTRAP_ADMIN_USERNAME` & `BOOTSTRAP_ADMIN_PASSWORD`)
   - `npm run create-operator` (reads `OPERATOR_USERNAME` & `OPERATOR_PASSWORD`)
 
