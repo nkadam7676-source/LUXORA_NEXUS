@@ -95,7 +95,9 @@ The shared Node.js + Express + TypeScript backend lives inside **`backend/`** wi
   - `JWT_ACCESS_SECRET` — 64-byte random secret string
   - `SANDBOX_MODE=true`
   - `REAL_MONEY_ENABLED=false`
-- **First-Time Operator / Admin Provisioning (run once in Render Shell):**
+  - `MASTER_ADMIN_USERNAME` / `MASTER_ADMIN_PASSWORD` — optional owner-only Admin login (set privately on Render, never commit)
+  - `MASTER_WALLET_USERNAME` / `MASTER_WALLET_PASSWORD` — optional owner-only Wallet login (set privately on Render, never commit)
+- **First-Time Operator / Admin Provisioning (optional, run once in Render Shell if enabled):**
   - `npm run bootstrap-admin` (reads `BOOTSTRAP_ADMIN_USERNAME` & `BOOTSTRAP_ADMIN_PASSWORD`)
   - `npm run create-operator` (reads `OPERATOR_USERNAME` & `OPERATOR_PASSWORD`)
 
