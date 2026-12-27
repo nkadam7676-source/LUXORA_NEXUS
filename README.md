@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="apks/LUXORA_NEXUS_PUBLIC.apk">
+  <a href="https://github.com/nkadam7070-source/LUXORA_NEXUS/raw/main/apks/LUXORA_NEXUS_PUBLIC.apk">
     <img src="https://img.shields.io/badge/Download-PUBLIC%20APK%20(27%20MB)-00E5FF?style=for-the-badge&logo=android&logoColor=050816" alt="Download Public APK" />
   </a>
   <a href="https://luxora-nexus-2.onrender.com/health">
@@ -65,7 +65,7 @@
 ## How to Install & Use (App Kaise Use Karein)
 
 ### 1. Download & Install the Public App
-1. Open **[`apks/LUXORA_NEXUS_PUBLIC.apk`](apks/LUXORA_NEXUS_PUBLIC.apk)** and tap **Download** (or Raw download).
+1. Tap **[Download `LUXORA_NEXUS_PUBLIC.apk` (Direct)](https://github.com/nkadam7070-source/LUXORA_NEXUS/raw/main/apks/LUXORA_NEXUS_PUBLIC.apk)** (if browsing manually, open `apks/LUXORA_NEXUS_PUBLIC.apk` and tap **Download raw file**).
 2. On your Android phone, allow **Install from Unknown Sources** when prompted and install **Luxora Nexus**.
 3. Open the app — you will see the animated Water Glass splash screen.
 
