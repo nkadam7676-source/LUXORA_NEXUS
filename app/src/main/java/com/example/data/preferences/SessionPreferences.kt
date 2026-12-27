@@ -70,6 +70,6 @@ class SessionPreferences(private val context: Context) {
     }
 
     companion object {
-        const val DEFAULT_BACKEND_URL = "https://luxora-nexus-backend.onrender.com"
+        const val DEFAULT_BACKEND_URL = "https://luxora-nexus-2.onrender.com"
     }
 }

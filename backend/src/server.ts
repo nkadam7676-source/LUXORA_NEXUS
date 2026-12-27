@@ -122,6 +122,17 @@ async function writeAudit(
   );
 }
 
+// Root Endpoint (Prevents "Cannot GET /" when opening Render URL in browser)
+app.get('/', (_req: Request, res: Response) => {
+  return res.status(200).json({
+    ok: true,
+    service: 'luxora-nexus-backend',
+    mode: SANDBOX_MODE && !REAL_MONEY_ENABLED ? 'sandbox' : 'restricted',
+    health: '/health',
+    message: 'Luxora Nexus API is live. Connect the Android apps to this HTTPS base URL.',
+  });
+});
+
 // Health Check Endpoint (Required for Render deployment)
 app.get('/health', async (_req: Request, res: Response) => {
   const isRender = Boolean(process.env.RENDER) || process.env.NODE_ENV === 'production';

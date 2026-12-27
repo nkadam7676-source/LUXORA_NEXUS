@@ -21,3 +21,5 @@ debug.keystore
 backend/node_modules/
 backend/dist/
 backend/.env
+apks/*
+!apks/LUXORA_NEXUS_PUBLIC.apk
