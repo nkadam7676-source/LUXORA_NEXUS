@@ -1,0 +1,14 @@
+{
+  "name": "luxora-nexus-root",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Root delegator so Render deploys cleanly even if Root Directory is left blank",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "postinstall": "npm --prefix backend install --include=dev && npm --prefix backend run build",
+    "build": "npm --prefix backend install --include=dev && npm --prefix backend run build",
+    "start": "npm --prefix backend run start:render"
+  }
+}

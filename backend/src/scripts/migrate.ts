@@ -18,9 +18,13 @@ async function run() {
   }
   const sql = fs.readFileSync(sqlPath, 'utf8');
 
+  const useDbSsl =
+    process.env.DATABASE_SSL === 'true' ||
+    (process.env.DATABASE_SSL !== 'false' && dbUrl.includes('render.com'));
+
   const pool = new Pool({
     connectionString: dbUrl,
-    ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : false,
+    ssl: useDbSsl ? { rejectUnauthorized: false } : false,
   });
 
   try {

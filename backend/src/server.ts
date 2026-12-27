@@ -21,9 +21,14 @@ if (!JWT_SECRET || JWT_SECRET.length < 32) {
   console.warn('[WARN] JWT_ACCESS_SECRET is missing or short. Set a 64-byte secret in production.');
 }
 
+const dbUrl = process.env.DATABASE_URL || '';
+const useDbSsl =
+  process.env.DATABASE_SSL === 'true' ||
+  (process.env.DATABASE_SSL !== 'false' && dbUrl.includes('render.com'));
+
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : false,
+  connectionString: dbUrl,
+  ssl: useDbSsl ? { rejectUnauthorized: false } : false,
   max: 20,
   idleTimeoutMillis: 30000,
 });
