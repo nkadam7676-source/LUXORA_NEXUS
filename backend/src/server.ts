@@ -124,6 +124,22 @@ async function writeAudit(
 
 // Health Check Endpoint (Required for Render deployment)
 app.get('/health', async (_req: Request, res: Response) => {
+  const isRender = Boolean(process.env.RENDER) || process.env.NODE_ENV === 'production';
+  const isPlaceholder =
+    !dbUrl || dbUrl.includes('localhost') || dbUrl.includes('127.0.0.1') || dbUrl.includes('CHANGE_ME');
+
+  if (isRender && isPlaceholder) {
+    return res.status(200).json({
+      status: 'degraded',
+      service: 'luxora-nexus-backend',
+      database: 'not_configured',
+      hint: 'Create a Render PostgreSQL database and set DATABASE_URL in Environment variables.',
+      mode: SANDBOX_MODE && !REAL_MONEY_ENABLED ? 'sandbox' : 'restricted',
+      realMoneyEnabled: REAL_MONEY_ENABLED,
+      timestamp: new Date().toISOString(),
+    });
+  }
+
   let dbStatus = 'disconnected';
   try {
     await pool.query('SELECT 1');

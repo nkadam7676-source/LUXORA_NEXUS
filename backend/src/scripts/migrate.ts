@@ -6,15 +6,24 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 async function run() {
-  const dbUrl = process.env.DATABASE_URL;
-  if (!dbUrl) {
-    console.warn('[MIGRATE] DATABASE_URL not set; skipping automatic migration.');
+  const dbUrl = (process.env.DATABASE_URL || '').trim();
+  const isRender = Boolean(process.env.RENDER) || process.env.NODE_ENV === 'production';
+  const isLocalPlaceholder =
+    dbUrl.includes('localhost') || dbUrl.includes('127.0.0.1') || dbUrl.includes('CHANGE_ME');
+
+  if (!dbUrl || (isRender && isLocalPlaceholder)) {
+    console.warn(
+      '[MIGRATE WARN] DATABASE_URL is missing or still points to localhost/placeholder. ' +
+        'Set your real Render PostgreSQL Internal Database URL in Render -> Environment -> DATABASE_URL. ' +
+        'Starting server without schema migration so /health can report status.'
+    );
     return;
   }
 
   const sqlPath = path.resolve(__dirname, '../../migrations/001_initial_schema.sql');
   if (!fs.existsSync(sqlPath)) {
-    throw new Error(`Migration SQL not found at ${sqlPath}`);
+    console.warn(`[MIGRATE WARN] Migration SQL not found at ${sqlPath}; skipping.`);
+    return;
   }
   const sql = fs.readFileSync(sqlPath, 'utf8');
 
@@ -40,7 +49,10 @@ async function run() {
         await new Promise((r) => setTimeout(r, 2000));
       }
     }
-    throw lastErr;
+    console.error('[MIGRATE ERROR] Could not apply migration after 5 attempts:', lastErr);
+    if (!isRender) {
+      process.exitCode = 1;
+    }
   } finally {
     await pool.end();
   }
@@ -48,5 +60,4 @@ async function run() {
 
 run().catch((err) => {
   console.error('[MIGRATE ERROR]', err);
-  process.exit(1);
 });
