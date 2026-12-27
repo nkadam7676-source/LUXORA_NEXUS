@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 460" width="1120" height="460">
+  <defs>
+    <linearGradient id="bgBoard" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050816"/>
+      <stop offset="55%" stop-color="#0B1333"/>
+      <stop offset="100%" stop-color="#160C35"/>
+    </linearGradient>
+    <linearGradient id="borderGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="45%" stop-color="#00E5FF"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FBBF24" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="silverGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E2E8F0" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#94A3B8" stop-opacity="0.05"/>
+    </linearGradient>
+    <linearGradient id="bronzeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FB923C" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#C2410C" stop-opacity="0.05"/>
+    </linearGradient>
+    <linearGradient id="shimmer" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00E5FF" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#00E5FF" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#00E5FF" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="boardClip">
+      <rect x="0" y="0" width="1120" height="460" rx="24"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#boardClip)">
+    <rect width="1120" height="460" fill="url(#bgBoard)"/>
+    <!-- Subtle sweeping light beam -->
+    <rect x="-260" y="0" width="260" height="460" fill="url(#shimmer)">
+      <animate attributeName="x" from="-260" to="1180" dur="6.5s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="2" y="2" width="1116" height="456" rx="22" fill="none" stroke="url(#borderGlow)" stroke-width="1.8" stroke-opacity="0.65"/>
+
+    <!-- Header -->
+    <text x="44" y="54" font-family="Poppins, Segoe UI, Arial, sans-serif" font-size="26" font-weight="700" fill="#F8FAFC">Top 10 Live Leaderboard</text>
+    <text x="44" y="80" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" fill="#67E8F9">Synced across Public App • Wallet Operator • Admin Panel (Sandbox UI Preview)</text>
+
+    <!-- Live 1-hr badge -->
+    <g transform="translate(808,32)">
+      <rect width="268" height="36" rx="18" fill="#10B981" fill-opacity="0.16" stroke="#10B981" stroke-opacity="0.65"/>
+      <circle cx="22" cy="18" r="5" fill="#10B981">
+        <animate attributeName="opacity" values="1;0.25;1" dur="1.5s" repeatCount="indefinite"/>
+      </circle>
+      <text x="38" y="23" font-family="Inter, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#10B981">AUTO-UPDATES EVERY 1 HOUR</text>
+    </g>
+
+    <!-- Left Podium: #2, #1, #3 (No fake names/profits — live slot layout preview) -->
+    <g transform="translate(44,118)">
+      <!-- #2 Silver -->
+      <g transform="translate(0,72)">
+        <rect width="146" height="202" rx="16" fill="url(#silverGrad)" stroke="#CBD5E1" stroke-opacity="0.45"/>
+        <circle cx="73" cy="40" r="20" fill="#E2E8F0" fill-opacity="0.16" stroke="#E2E8F0"/>
+        <text x="73" y="46" text-anchor="middle" font-family="Poppins, Arial, sans-serif" font-size="16" font-weight="700" fill="#E2E8F0">#2</text>
+        <text x="73" y="88" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#F8FAFC">Live Slot #2</text>
+        <text x="73" y="110" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" fill="#94A3B8">UID •••• Masked</text>
+        <rect x="24" y="132" width="98" height="24" rx="8" fill="#10B981" fill-opacity="0.18"/>
+        <text x="73" y="148" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#10B981">₹ — (DB Live)</text>
+      </g>
+
+      <!-- #1 Gold -->
+      <g transform="translate(160,12)">
+        <rect width="166" height="262" rx="18" fill="url(#goldGrad)" stroke="#FBBF24" stroke-width="1.6" stroke-opacity="0.75">
+          <animate attributeName="stroke-opacity" values="0.5;1;0.5" dur="2.6s" repeatCount="indefinite"/>
+        </rect>
+        <circle cx="83" cy="48" r="26" fill="#FBBF24" fill-opacity="0.22" stroke="#FBBF24" stroke-width="1.5"/>
+        <text x="83" y="55" text-anchor="middle" font-family="Poppins, Arial, sans-serif" font-size="20" font-weight="700" fill="#FBBF24">#1</text>
+        <text x="83" y="104" text-anchor="middle" font-family="Poppins, Arial, sans-serif" font-size="15" font-weight="700" fill="#FEF3C7">Live Slot #1</text>
+        <text x="83" y="128" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11.5" fill="#CBD5E1">UID •••• Masked</text>
+        <rect x="28" y="154" width="110" height="28" rx="9" fill="#10B981" fill-opacity="0.22" stroke="#10B981" stroke-opacity="0.45"/>
+        <text x="83" y="172" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#34D399">₹ — (DB Live)</text>
+        <text x="83" y="218" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" fill="#FBBF24">Top Ledger Rank</text>
+      </g>
+
+      <!-- #3 Bronze -->
+      <g transform="translate(340,94)">
+        <rect width="146" height="180" rx="16" fill="url(#bronzeGrad)" stroke="#FB923C" stroke-opacity="0.48"/>
+        <circle cx="73" cy="36" r="19" fill="#FB923C" fill-opacity="0.18" stroke="#FB923C"/>
+        <text x="73" y="42" text-anchor="middle" font-family="Poppins, Arial, sans-serif" font-size="15" font-weight="700" fill="#FB923C">#3</text>
+        <text x="73" y="80" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#F8FAFC">Live Slot #3</text>
+        <text x="73" y="102" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" fill="#94A3B8">UID •••• Masked</text>
+        <rect x="24" y="122" width="98" height="24" rx="8" fill="#10B981" fill-opacity="0.18"/>
+        <text x="73" y="138" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#10B981">₹ — (DB Live)</text>
+      </g>
+    </g>
+
+    <!-- Right List: Ranks #4 - #10 -->
+    <g transform="translate(566,114)">
+      <rect width="510" height="280" rx="18" fill="#0A1333" fill-opacity="0.72" stroke="#00E5FF" stroke-opacity="0.28"/>
+      <text x="20" y="28" font-family="Inter, Arial, sans-serif" font-size="11.5" font-weight="700" letter-spacing="1.2" fill="#94A3B8">LIVE RANKING SLOTS (#4 – #10)</text>
+
+      <!-- Animated progress pulse line -->
+      <rect x="20" y="38" width="470" height="2" rx="1" fill="#1E293B"/>
+      <rect x="20" y="38" width="120" height="2" rx="1" fill="#00E5FF">
+        <animate attributeName="x" values="20;370;20" dur="4s" repeatCount="indefinite"/>
+      </rect>
+
+      <!-- Rows -->
+      <g font-family="Inter, Arial, sans-serif" font-size="13">
+        <g transform="translate(20,52)">
+          <rect width="470" height="27" rx="8" fill="#FFFFFF" fill-opacity="0.04"/>
+          <text x="14" y="18" font-weight="700" fill="#A855F7">#4</text>
+          <text x="52" y="18" fill="#E2E8F0">Masked Account Slot</text>
+          <text x="454" y="18" text-anchor="end" fill="#67E8F9">₹ — live</text>
+        </g>
+        <g transform="translate(20,84)">
+          <rect width="470" height="27" rx="8" fill="#FFFFFF" fill-opacity="0.025"/>
+          <text x="14" y="18" font-weight="700" fill="#A855F7">#5</text>
+          <text x="52" y="18" fill="#E2E8F0">Masked Account Slot</text>
+          <text x="454" y="18" text-anchor="end" fill="#67E8F9">₹ — live</text>
+        </g>
+        <g transform="translate(20,116)">
+          <rect width="470" height="27" rx="8" fill="#FFFFFF" fill-opacity="0.04"/>
+          <text x="14" y="18" font-weight="700" fill="#A855F7">#6</text>
+          <text x="52" y="18" fill="#E2E8F0">Masked Account Slot</text>
+          <text x="454" y="18" text-anchor="end" fill="#67E8F9">₹ — live</text>
+        </g>
+        <g transform="translate(20,148)">
+          <rect width="470" height="27" rx="8" fill="#FFFFFF" fill-opacity="0.025"/>
+          <text x="14" y="18" font-weight="700" fill="#A855F7">#7</text>
+          <text x="52" y="18" fill="#E2E8F0">Masked Account Slot</text>
+          <text x="454" y="18" text-anchor="end" fill="#67E8F9">₹ — live</text>
+        </g>
+        <g transform="translate(20,180)">
+          <rect width="470" height="27" rx="8" fill="#FFFFFF" fill-opacity="0.04"/>
+          <text x="14" y="18" font-weight="700" fill="#A855F7">#8</text>
+          <text x="52" y="18" fill="#E2E8F0">Masked Account Slot</text>
+          <text x="454" y="18" text-anchor="end" fill="#67E8F9">₹ — live</text>
+        </g>
+        <g transform="translate(20,212)">
+          <rect width="470" height="27" rx="8" fill="#FFFFFF" fill-opacity="0.025"/>
+          <text x="14" y="18" font-weight="700" fill="#A855F7">#9</text>
+          <text x="52" y="18" fill="#E2E8F0">Masked Account Slot</text>
+          <text x="454" y="18" text-anchor="end" fill="#67E8F9">₹ — live</text>
+        </g>
+        <g transform="translate(20,244)">
+          <rect width="470" height="27" rx="8" fill="#FFFFFF" fill-opacity="0.04"/>
+          <text x="12" y="18" font-weight="700" fill="#A855F7">#10</text>
+          <text x="52" y="18" fill="#E2E8F0">Masked Account Slot</text>
+          <text x="454" y="18" text-anchor="end" fill="#67E8F9">₹ — live</text>
+        </g>
+      </g>
+    </g>
+
+    <!-- Footer Disclaimer -->
+    <text x="560" y="428" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="12.5" fill="#94A3B8">
+      Zero fake users or profits • Real rankings populate automatically from GET /api/v1/leaderboard/top10 when PostgreSQL is connected (Sandbox INR ₹)
+    </text>
+  </g>
+</svg>

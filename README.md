@@ -31,7 +31,19 @@
 |---|---|---|---|
 | **LUXORA NEXUS Public** | `com.luxoranexus.publicapp` | Rewards, sandbox ledger, referrals & **Top 10 Board** | Email + Password / Google OAuth (**Zero OTP**) |
 | **LUXORA NEXUS Wallet** | `com.luxoranexus.wallet` | Read-only operator console, UID lookup & **Top 10 Board** | Owner-only Username + Password (**No signup/OTP**) |
-| **LUXORA NEXUS Admin** | `com.luxoranexus.admin` | Control center, user status & audit logs | Owner-only Master Username + Password |
+| **LUXORA NEXUS Admin** | `com.luxoranexus.admin` | Control center, user status, audit logs & **Top 10 Board** | Owner-only Master Username + Password |
+
+---
+
+## Top 10 Live Leaderboard (1-Hour Auto-Update)
+
+<p align="center">
+  <img src="docs/images/leaderboard_animated.svg" alt="Top 10 Live Leaderboard Animated Preview" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/images/hourly_refresh_animated.svg" alt="1-Hour Auto-Refresh Sync Cycle" width="100%" />
+</p>
 
 ---
 
