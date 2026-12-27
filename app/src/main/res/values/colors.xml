@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="luxora_obsidian">#FF050816</color>
+    <color name="luxora_navy">#FF060C22</color>
+    <color name="luxora_electric_blue">#FF2979FF</color>
+    <color name="luxora_cyan">#FF00E5FF</color>
+    <color name="luxora_violet">#FF8B5CF6</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

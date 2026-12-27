@@ -1,0 +1,6 @@
+{
+  "name": "Luxora Nexus",
+  "description": "Luxora Nexus fintech rewards and double-entry sandbox ledger ecosystem connected to a centralized Node.js and PostgreSQL backend.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
